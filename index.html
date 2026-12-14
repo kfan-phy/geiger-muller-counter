@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geiger-Müller Counter Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        /* Custom Slider Styles */
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px; 
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+        .monitor-screen {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #0f172a;
+            color: #22c55e;
+            text-shadow: 0 0 5px #22c55e;
+        }
+        .graph-btn.active {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        /* Modal Transitions */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .modal-content {
+            transition: transform 0.25s ease;
+        }
+        body.modal-active {
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen overflow-hidden flex flex-col font-sans">
+
+    <header class="bg-slate-900 text-white p-4 shadow-md flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-3">
+            <svg class="w-8 h-8 text-yellow-500 animate-pulse" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="2.5" />
+                <path d="M12,12 L22,12 A10,10 0 0,1 17,20.66 Z" />
+                <path d="M12,12 L22,12 A10,10 0 0,1 17,20.66 Z" transform="rotate(120, 12, 12)" />
+                <path d="M12,12 L22,12 A10,10 0 0,1 17,20.66 Z" transform="rotate(240, 12, 12)" />
+            </svg>
+            <h1 class="text-xl font-bold tracking-wide">Geiger-Müller Counter</h1>
+        </div>
+        <div class="flex items-center gap-3">
+            <button onclick="openInfoModal()" class="bg-slate-700 hover:bg-slate-600 text-white text-sm px-3 py-1.5 rounded transition flex items-center gap-1">
+                <span>📖</span> <span>Info</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        
+        <aside class="w-full lg:w-1/3 bg-white border-r border-slate-200 p-6 flex flex-col gap-6 overflow-y-auto z-10 shadow-lg">
+            
+            <div class="space-y-3">
+                <h2 class="text-lg font-bold text-slate-700 border-b pb-2">1. Select Source</h2>
+                <div class="grid grid-cols-1 gap-2">
+                    <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="source" value="None" class="w-4 h-4 text-blue-600" onchange="updateSimulationParams()">
+                        <div class="ml-3">
+                            <span class="block font-medium text-slate-600">None (Background Only)</span>
+                            <span class="block text-xs text-slate-400">Measure background radiation</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="source" value="Am-241" checked class="w-4 h-4 text-blue-600" onchange="updateSimulationParams()">
+                        <div class="ml-3">
+                            <span class="block font-medium">Americium-241 (Am-241)</span>
+                            <span class="block text-xs text-slate-500">Main Radiation: Alpha (α)</span>
+                        </div>
+                    </label>
+                    <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="source" value="Sr-90" class="w-4 h-4 text-blue-600" onchange="updateSimulationParams()">
+                        <div class="ml-3">
+                            <span class="block font-medium">Strontium-90 (Sr-90)</span>
+                            <span class="block text-xs text-slate-500">Main Radiation: Beta (β)</span>
+                        </div>
+                    </label>
+                    <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="source" value="Co-60" class="w-4 h-4 text-blue-600" onchange="updateSimulationParams()">
+                        <div class="ml-3">
+                            <span class="block font-medium">Cobalt-60 (Co-60)</span>
+                            <span class="block text-xs text-slate-500">Main Radiation: Gamma (γ)</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <h2 class="text-lg font-bold text-slate-700 border-b pb-2">2. Select Absorber</h2>
+                <div class="relative">
+                    <select id="select-absorber" onchange="updateSimulationParams()" class="block w-full p-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-blue-500 focus:border-blue-500 text-slate-700 font-medium">
+                        <option value="none">None</option>
+                        <option value="paper">Paper</option>
+                        <option value="aluminum">5mm Aluminium</option>
+                        <option value="lead-25">25mm Lead</option>
+                        <option value="lead-50">50mm Lead</option>
+                    </select>
+                    <p class="text-xs text-slate-500 mt-1 pl-1">* Absorber fixed at 3 cm</p>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <h2 class="text-lg font-bold text-slate-700 border-b pb-2">3. Parameters</h2>
+                
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-700">Source Activity</label>
+                        <span class="text-sm font-bold text-blue-600"><span id="val-activity">185</span> kBq</span>
+                    </div>
+                    <input type="range" id="slider-activity" min="0" max="200" value="185" class="w-full" oninput="updateSimulationParams()">
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-700">GM Tube Distance</label>
+                        <span class="text-sm font-bold text-blue-600"><span id="val-distance">10</span> cm</span>
+                    </div>
+                    <input type="range" id="slider-distance" min="5" max="120" step="0.5" value="10" class="w-full" oninput="updateSimulationParams()">
+                    <p class="text-xs text-slate-400 mt-1">Tip: You can drag the GM tube on the right</p>
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-700">GM Tube Voltage</label>
+                        <span class="text-sm font-bold text-blue-600"><span id="val-voltage">400</span> V</span>
+                    </div>
+                    <input type="range" id="slider-voltage" min="300" max="500" value="400" class="w-full" oninput="updateSimulationParams()">
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <h2 class="text-lg font-bold text-slate-700 border-b pb-2">4. Timer</h2>
+                <div class="relative">
+                    <select id="select-timer" onchange="updateSimulationParams()" class="block w-full p-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-blue-500 focus:border-blue-500 text-slate-700 font-medium">
+                        <option value="manual">Manual Stop</option>
+                        <option value="5">5s</option>
+                        <option value="10">10s</option>
+                        <option value="15">15s</option>
+                        <option value="20">20s</option>
+                        <option value="30">30s</option>
+                        <option value="45">45s</option>
+                        <option value="60">60s (1 min)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-auto grid grid-cols-3 gap-2">
+                <button onclick="toggleExperiment()" id="btn-toggle" class="col-span-2 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 transition shadow">
+                    <svg id="icon-play" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <svg id="icon-pause" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span id="text-toggle">Start</span>
+                </button>
+                <button onclick="resetExperiment()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-lg flex items-center justify-center transition" title="Reset">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </button>
+            </div>
+        </aside>
+
+        <section class="w-full lg:w-2/3 flex flex-col bg-slate-100 h-full overflow-hidden relative">
+            
+            <div class="h-[40%] relative bg-slate-800 border-b border-slate-600 shadow-inner flex flex-col items-center justify-center overflow-hidden shrink-0">
+                <canvas id="simCanvas" class="absolute inset-0 w-full h-full z-0 cursor-default"></canvas>
+                
+                <div class="absolute top-4 left-4 bg-black/40 backdrop-blur-sm rounded-lg p-1 flex gap-1 z-10 pointer-events-auto">
+                    <button onclick="zoomIn()" class="w-8 h-8 flex items-center justify-center text-white bg-slate-800 hover:bg-slate-700 rounded font-bold text-lg border border-slate-600" title="Zoom In">+</button>
+                    <button onclick="zoomOut()" class="w-8 h-8 flex items-center justify-center text-white bg-slate-800 hover:bg-slate-700 rounded font-bold text-lg border border-slate-600" title="Zoom Out">-</button>
+                </div>
+
+                <div class="absolute top-4 right-4 bg-black border-2 border-slate-600 rounded-md p-2 shadow-xl z-10 w-32 pointer-events-none select-none">
+                    <div class="text-[10px] text-slate-400 mb-0.5">TOTAL COUNTS</div>
+                    <div id="display-counts" class="text-xl font-mono text-red-500 font-bold text-right tracking-wider">00000</div>
+                    <div class="border-t border-slate-700 my-1"></div>
+                    <div class="text-[10px] text-slate-400 mb-0.5">TIME (s)</div>
+                    <div id="display-time" class="text-base font-mono text-yellow-500 font-bold text-right">0.0</div>
+                    <div id="display-timer-target" class="text-[9px] text-slate-500 font-mono text-right hidden">/ 60s</div>
+                    <div class="border-t border-slate-700 my-1"></div>
+                    <div class="text-[10px] text-slate-400 mb-0.5">RATE (CPM)</div>
+                    <div id="display-rate" class="text-base font-mono text-green-500 font-bold text-right">0</div>
+                </div>
+
+                <div class="absolute bottom-4 left-4 bg-white/10 backdrop-blur-sm rounded p-2 text-white text-xs z-10 flex gap-4 pointer-events-none select-none">
+                    <div><span>Source</span>: <span id="label-source" class="font-bold">Co-60</span></div>
+                    <div><span>Dist</span>: <span id="label-dist" class="font-bold">10</span> cm</div>
+                    <div><span>Absorber</span>: <span id="label-absorber" class="font-bold">None</span></div>
+                </div>
+                
+                <div id="notification-finished" class="absolute inset-0 flex items-center justify-center bg-black/50 z-20 hidden pointer-events-none">
+                    <div class="bg-white text-slate-900 p-4 rounded-lg shadow-2xl transform scale-100 transition-transform">
+                        <div class="text-lg font-bold text-center">Time's Up</div>
+                        <div class="text-sm text-slate-600 text-center">Experiment Paused</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 bg-white p-4 flex flex-col min-h-0">
+                <div class="flex flex-wrap justify-between items-center mb-2 gap-2">
+                    <h3 class="font-bold text-slate-700 text-sm flex items-center gap-2">
+                        <span>Graph:</span>
+                        <div class="flex rounded-md shadow-sm" role="group">
+                            <button onclick="setGraphMode('rate')" id="btn-mode-rate" class="graph-btn active px-3 py-1 text-xs font-medium border border-slate-300 rounded-l-lg hover:bg-slate-100 focus:z-10 focus:ring-2 focus:ring-blue-500 text-slate-700">
+                                Rate (CPM)
+                            </button>
+                            <button onclick="setGraphMode('total')" id="btn-mode-total" class="graph-btn px-3 py-1 text-xs font-medium border border-l-0 border-slate-300 rounded-r-lg hover:bg-slate-100 focus:z-10 focus:ring-2 focus:ring-blue-500 text-slate-700">
+                                Total Counts
+                            </button>
+                        </div>
+                    </h3>
+                    <div class="flex gap-2 text-xs">
+                         <span class="flex items-center gap-1"><span class="w-3 h-3 bg-blue-500 rounded-full"></span> <span>Data</span></span>
+                    </div>
+                </div>
+                <div class="relative w-full h-full border border-slate-200 rounded bg-slate-50 overflow-hidden">
+                    <canvas id="graphCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <div id="info-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-black opacity-50" onclick="closeInfoModal()"></div>
+        
+        <div class="modal-content bg-white w-11/12 md:w-3/4 lg:w-1/2 max-h-[90vh] overflow-y-auto rounded shadow-lg z-50 transform scale-95">
+            <div class="flex justify-between items-center pb-3 px-6 pt-4 border-b">
+                <p class="text-xl font-bold text-slate-800">Experiment Info</p>
+                <div class="cursor-pointer z-50" onclick="closeInfoModal()">
+                    <svg class="fill-current text-black" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">
+                        <path d="M14.53 4.53l-1.06-1.06L9 7.94 4.53 3.47 3.47 4.53 7.94 9l-4.47 4.47 1.06 1.06L9 10.06l4.47 4.47 1.06-1.06L10.06 9z"></path>
+                    </svg>
+                </div>
+            </div>
+            
+            <div class="px-6 py-4 space-y-4 text-slate-700">
+                <div>
+                    <h3 class="font-bold text-lg text-blue-700 mb-2">1. Radiation Types</h3>
+                    <ul class="list-disc pl-5 space-y-1 text-sm">
+                        <li><b class="text-red-500">Alpha (α)</b>: Helium nucleus. Short range (~5cm in air). Low penetration (stopped by paper). (e.g., Am-241)</li>
+                        <li><b class="text-blue-500">Beta (β)</b>: Fast electron. Medium range (~1-2m in air). Medium penetration (stopped by 5mm Al). (e.g., Sr-90)</li>
+                        <li><b class="text-yellow-600">Gamma (γ)</b>: EM Wave. Long range. High penetration (reduced by thick Lead). (e.g., Co-60)</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-lg text-blue-700 mb-2">2. Principle of GM Counter</h3>
+                    <p class="text-sm">
+                        The GM tube is filled with inert gas (e.g., Argon). When radiation enters, it ionizes the gas, creating electrons and ions. Under high voltage, electrons accelerate and collide with other molecules causing an "Electron Avalanche", creating a detectable current pulse (a "click").
+                    </p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-lg text-blue-700 mb-2">3. Variables</h3>
+                    <ul class="list-disc pl-5 space-y-1 text-sm">
+                        <li><b>Distance</b>: Intensity follows Inverse Square Law ($I \propto 1/r^2$). Further away = lower count rate.</li>
+                        <li><b>Absorbers</b>: Materials block different types (Paper stops α, Al stops β, Lead blocks γ).</li>
+                        <li><b>Background</b>: Low level radiation exists everywhere (Cosmic rays, etc.), ~0.5-1 CPS.</li>
+                    </ul>
+                </div>
+
+            </div>
+            
+            <div class="flex justify-end pt-2 px-6 pb-4">
+                <button class="px-4 py-2 bg-blue-500 text-white text-base font-medium rounded hover:bg-blue-600 transition" onclick="closeInfoModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Variables ---
+        let state = {
+            isRunning: false,
+            sourceType: 'Am-241', 
+            absorber: 'none', 
+            activity: 185, 
+            distance: 10, 
+            currentZoom: 60, 
+            voltage: 400, 
+            isDragging: false,
+            
+            targetTime: Infinity, 
+            
+            totalCounts: 0,
+            startTime: 0,
+            elapsedTime: 0,
+            lastFrameTime: 0,
+            
+            graphMode: 'rate',
+            dataPoints: [], 
+            historyLimit: 60
+        };
+
+        const BG_RATE_CPS = 0.5; 
+        const SIM_SCALE_FACTOR = 0.5; 
+
+        // Canvas Contexts
+        const simCanvas = document.getElementById('simCanvas');
+        const simCtx = simCanvas.getContext('2d');
+        const graphCanvas = document.getElementById('graphCanvas');
+        const graphCtx = graphCanvas.getContext('2d');
+
+        let audioCtx;
+        
+        // --- Initialization ---
+        window.addEventListener('resize', resizeCanvases);
+        
+        // Drag & Zoom Events
+        simCanvas.addEventListener('mousedown', handleInputStart);
+        simCanvas.addEventListener('mousemove', handleInputMove);
+        window.addEventListener('mouseup', handleInputEnd);
+        simCanvas.addEventListener('touchstart', handleInputStart, {passive: false});
+        simCanvas.addEventListener('touchmove', handleInputMove, {passive: false});
+        window.addEventListener('touchend', handleInputEnd);
+        
+        // Mouse Wheel Zooming
+        simCanvas.addEventListener('wheel', (evt) => {
+            evt.preventDefault();
+            if (evt.deltaY > 0) zoomOut();
+            else zoomIn();
+        }, {passive: false});
+
+        document.addEventListener('DOMContentLoaded', () => {
+            resizeCanvases();
+            updateSimulationParams(); 
+            requestAnimationFrame(gameLoop);
+            drawGraph();
+        });
+
+        // --- Zoom Logic ---
+        function zoomIn() {
+            state.currentZoom = Math.max(20, state.currentZoom - 10);
+        }
+
+        function zoomOut() {
+            state.currentZoom = Math.min(150, state.currentZoom + 10);
+        }
+
+        // --- Modal Logic ---
+        function openInfoModal() {
+            const modal = document.getElementById('info-modal');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            document.body.classList.add('modal-active');
+        }
+
+        function closeInfoModal() {
+            const modal = document.getElementById('info-modal');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            document.body.classList.remove('modal-active');
+        }
+
+        function resizeCanvases() {
+            simCanvas.width = simCanvas.parentElement.clientWidth;
+            simCanvas.height = simCanvas.parentElement.clientHeight;
+            graphCanvas.width = graphCanvas.parentElement.clientWidth;
+            graphCanvas.height = graphCanvas.parentElement.clientHeight;
+        }
+
+        // --- Dragging Logic ---
+
+        function getMousePos(evt) {
+            const rect = simCanvas.getBoundingClientRect();
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handleInputStart(evt) {
+            const pos = getMousePos(evt);
+            const centerY = simCanvas.height / 2;
+            const cmToPx = (simCanvas.width * 0.7) / state.currentZoom;
+            const sourceX = 50;
+            const tubeX = sourceX + (state.distance * cmToPx);
+
+            if (pos.x >= tubeX && pos.x <= tubeX + 80 && pos.y >= centerY - 25 && pos.y <= centerY + 25) {
+                state.isDragging = true;
+                if(evt.cancelable && evt.type === 'touchstart') evt.preventDefault(); 
+            }
+        }
+
+        function handleInputMove(evt) {
+            const pos = getMousePos(evt);
+            const centerY = simCanvas.height / 2;
+            const cmToPx = (simCanvas.width * 0.7) / state.currentZoom;
+            const sourceX = 50;
+            const tubeX = sourceX + (state.distance * cmToPx);
+
+            let hovering = false;
+            if (pos.x >= tubeX && pos.x <= tubeX + 80 && pos.y >= centerY - 25 && pos.y <= centerY + 25) {
+                hovering = true;
+            }
+            simCanvas.style.cursor = (hovering || state.isDragging) ? 'grab' : 'default';
+            if(state.isDragging) simCanvas.style.cursor = 'grabbing';
+
+            if (state.isDragging) {
+                let newDist = (pos.x - sourceX) / cmToPx;
+                newDist = Math.max(5, Math.min(120, newDist));
+                state.distance = newDist;
+                
+                const slider = document.getElementById('slider-distance');
+                slider.value = newDist;
+                
+                document.getElementById('val-distance').textContent = newDist.toFixed(1);
+                updateLabelDist(newDist.toFixed(1));
+
+                if(evt.cancelable && evt.type === 'touchmove') evt.preventDefault();
+            }
+        }
+
+        function handleInputEnd(evt) {
+            state.isDragging = false;
+            simCanvas.style.cursor = 'default';
+        }
+
+        // --- Controls Logic ---
+        function updateSimulationParams() {
+            state.sourceType = document.querySelector('input[name="source"]:checked').value;
+            state.absorber = document.getElementById('select-absorber').value;
+            state.activity = parseInt(document.getElementById('slider-activity').value);
+            state.distance = parseFloat(document.getElementById('slider-distance').value);
+            state.voltage = parseInt(document.getElementById('slider-voltage').value);
+
+            // Keeps tube in view if slider is modified quickly
+            if (state.distance > state.currentZoom * 0.8) {
+                state.currentZoom = Math.min(150, state.distance * 1.25);
+            }
+
+            // Timer Logic
+            const timerVal = document.getElementById('select-timer').value;
+            state.targetTime = timerVal === 'manual' ? Infinity : parseInt(timerVal);
+
+            // Update UI Labels
+            document.getElementById('val-activity').textContent = state.activity;
+            document.getElementById('val-distance').textContent = state.distance; 
+            document.getElementById('val-voltage').textContent = state.voltage;
+            
+            let sourceDisplay = state.sourceType;
+            if (state.sourceType === 'None') sourceDisplay = 'None';
+            
+            document.getElementById('label-source').textContent = sourceDisplay;
+            document.getElementById('label-dist').textContent = state.distance;
+            
+            // Show target time on display if active
+            const targetDisplay = document.getElementById('display-timer-target');
+            if (state.targetTime !== Infinity) {
+                targetDisplay.textContent = `/ ${state.targetTime}s`;
+                targetDisplay.classList.remove('hidden');
+            } else {
+                targetDisplay.classList.add('hidden');
+            }
+
+            // Map absorber value to text
+            let absorberText = "None";
+            switch(state.absorber) {
+                case 'none': absorberText = 'None'; break;
+                case 'paper': absorberText = 'Paper'; break;
+                case 'aluminum': absorberText = '5mm Aluminium'; break;
+                case 'lead-25': absorberText = '25mm Lead'; break;
+                case 'lead-50': absorberText = '50mm Lead'; break;
+            }
+            document.getElementById('label-absorber').textContent = absorberText;
+        }
+
+        function updateLabelDist(val) {
+            document.getElementById('label-dist').textContent = val;
+        }
+
+        function setGraphMode(mode) {
+            state.graphMode = mode;
+            const btnRate = document.getElementById('btn-mode-rate');
+            const btnTotal = document.getElementById('btn-mode-total');
+            if (mode === 'rate') {
+                btnRate.classList.add('active');
+                btnTotal.classList.remove('active');
+            } else {
+                btnRate.classList.remove('active');
+                btnTotal.classList.add('active');
+            }
+            drawGraph();
+        }
+
+        function toggleExperiment() {
+            // Check if user is restarting a finished run without hitting reset first
+            if (!state.isRunning && state.targetTime !== Infinity && state.elapsedTime >= state.targetTime && state.elapsedTime > 0) {
+                resetExperiment(); 
+                setTimeout(startExperiment, 0);
+                return;
+            }
+
+            if (!state.isRunning) {
+                startExperiment();
+            } else {
+                pauseExperiment();
+            }
+        }
+
+        function startExperiment() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } else if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            document.getElementById('notification-finished').classList.add('hidden');
+
+            state.isRunning = true;
+            state.lastFrameTime = performance.now();
+            
+            document.getElementById('text-toggle').textContent = 'Pause';
+            document.getElementById('btn-toggle').classList.replace('bg-green-600', 'bg-yellow-600');
+            document.getElementById('btn-toggle').classList.replace('hover:bg-green-700', 'hover:bg-yellow-700');
+            document.getElementById('icon-play').classList.add('hidden');
+            document.getElementById('icon-pause').classList.remove('hidden');
+        }
+
+        function pauseExperiment(finished = false) {
+            state.isRunning = false;
+            
+            document.getElementById('text-toggle').textContent = 'Resume';
+            document.getElementById('btn-toggle').classList.replace('bg-yellow-600', 'bg-green-600');
+            document.getElementById('btn-toggle').classList.replace('hover:bg-yellow-700', 'hover:bg-green-700');
+            document.getElementById('icon-play').classList.remove('hidden');
+            document.getElementById('icon-pause').classList.add('hidden');
+
+            if (finished) {
+                document.getElementById('notification-finished').classList.remove('hidden');
+                document.getElementById('text-toggle').textContent = 'Restart'; 
+            }
+        }
+
+        function resetExperiment() {
+            pauseExperiment();
+            
+            document.getElementById('notification-finished').classList.add('hidden');
+            state.totalCounts = 0;
+            state.elapsedTime = 0.0;
+            state.dataPoints = [];
+            state.isRunning = false; 
+
+            document.getElementById('text-toggle').textContent = 'Start'; 
+            document.getElementById('btn-toggle').classList.replace('bg-yellow-600', 'bg-green-600');
+            document.getElementById('btn-toggle').classList.replace('hover:bg-yellow-700', 'hover:bg-green-700');
+            document.getElementById('icon-play').classList.remove('hidden');
+            document.getElementById('icon-pause').classList.add('hidden');
+
+            updateSimulationParams();
+            updateDisplays();
+            graphCtx.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
+        }
+
+        // --- Physics Engine ---
+
+        function calculateExpectedCPS() {
+            let vFactor = 0;
+            if (state.voltage < 325) vFactor = 0;
+            else if (state.voltage < 380) vFactor = (state.voltage - 325) / 55;
+            else if (state.voltage <= 460) vFactor = 1.0 + (state.voltage - 380) * 0.001;
+            else vFactor = 1.1 + (state.voltage - 460) * 0.05;
+
+            // Handle "No Source" - Background only
+            if (state.sourceType === 'None') {
+                let noise = 0;
+                if (state.voltage > 470) noise = Math.random() * (state.voltage - 470) * 2;
+                return (BG_RATE_CPS * vFactor) + noise;
+            }
+
+            // Normal Source Logic
+            const K = 200; 
+            let geomFactor = K / (state.distance * state.distance);
+
+            let transmissionFactor = 1.0;
+            if (state.sourceType === 'Am-241') {
+                if (state.distance <= 5.0) {
+                    transmissionFactor = 0.5;
+                } else if (state.distance < 7.0) {
+                    transmissionFactor = Math.max(0.001, 0.5 * Math.pow(1 - (state.distance - 5.0) / 2.0, 2));
+                } else {
+                    transmissionFactor = 0.001;
+                }
+                if (state.absorber !== 'none') transmissionFactor = 0; 
+            } else if (state.sourceType === 'Sr-90') {
+                transmissionFactor = Math.exp(-0.05 * state.distance); 
+                if (state.absorber === 'paper') transmissionFactor *= 0.95; 
+                else if (state.absorber === 'aluminum' || state.absorber.startsWith('lead')) transmissionFactor = 0; 
+            } else {
+                transmissionFactor = 0.99; 
+                if (state.absorber === 'paper') transmissionFactor *= 0.99;
+                else if (state.absorber === 'aluminum') transmissionFactor *= 0.95;
+                else if (state.absorber === 'lead-25') transmissionFactor *= 0.20; 
+                else if (state.absorber === 'lead-50') transmissionFactor *= 0.04; 
+            }
+
+            let cps = (state.activity * geomFactor * transmissionFactor * vFactor * SIM_SCALE_FACTOR) + BG_RATE_CPS;
+            
+            if (state.voltage > 470) {
+                cps += Math.random() * (state.voltage - 470) * 2;
+            }
+
+            return Math.max(0, cps);
+        }
+
+        function playClickSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.type = 'square';
+            oscillator.frequency.value = 1000 + Math.random() * 500; 
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.05);
+        }
+
+        // --- Main Loop ---
+        let particles = [];
+
+        function gameLoop(currentTime) {
+            const dt = (currentTime - state.lastFrameTime) / 1000;
+            state.lastFrameTime = currentTime;
+
+            if (state.isRunning) {
+                state.elapsedTime += dt;
+
+                // Check Timer
+                if (state.targetTime !== Infinity && state.elapsedTime >= state.targetTime) {
+                    state.elapsedTime = state.targetTime; // Clamp
+                    pauseExperiment(true);
+                    updateDisplays(); 
+                } else {
+                    const expectedCPS = calculateExpectedCPS();
+                    const expectedClicks = expectedCPS * dt;
+                    let clicks = Math.floor(expectedClicks);
+                    if (Math.random() < (expectedClicks - clicks)) clicks++;
+
+                    if (clicks > 0) {
+                        state.totalCounts += clicks;
+                        if (clicks < 5 || Math.random() > 0.8) playClickSound();
+                        
+                        // Particle animations - Flash effect inside GM tube
+                        for(let i=0; i < Math.min(clicks, 5); i++) {
+                            particles.push({
+                                x: simCanvas.width * 0.8, 
+                                y: simCanvas.height / 2 + (Math.random() - 0.5) * 40,
+                                life: 1.0,
+                                type: 'hit',
+                                color: '#22c55e'
+                            });
+                        }
+                    }
+
+                    if (Math.floor(state.elapsedTime * 2) > state.dataPoints.length) {
+                        const cpm = expectedCPS * 60;
+                        state.dataPoints.push({
+                            time: state.elapsedTime,
+                            cpm: cpm,
+                            total: state.totalCounts
+                        });
+                        if (state.dataPoints.length > 300) state.dataPoints.shift();
+                    }
+
+                    updateDisplays();
+                }
+            }
+
+            drawSimulation();
+            drawGraph();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateDisplays() {
+            document.getElementById('display-counts').textContent = state.totalCounts.toString().padStart(5, '0');
+            document.getElementById('display-time').textContent = state.elapsedTime.toFixed(1);
+            
+            const rate = state.elapsedTime > 0 ? (state.totalCounts / state.elapsedTime * 60) : 0;
+            document.getElementById('display-rate').textContent = Math.round(rate);
+        }
+
+        // --- Drawing Logic ---
+
+        function drawSimulation() {
+            simCtx.fillStyle = '#1e293b'; 
+            simCtx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+
+            const centerY = simCanvas.height / 2;
+            const cmToPx = (simCanvas.width * 0.7) / state.currentZoom; 
+            const sourceX = 50; 
+            const tubeX = sourceX + (state.distance * cmToPx);
+            const absorberX = sourceX + (3 * cmToPx); 
+
+            // 1. Draw Ruler
+            simCtx.strokeStyle = '#64748b';
+            simCtx.lineWidth = 2;
+            simCtx.beginPath();
+            simCtx.moveTo(sourceX, centerY + 60);
+            simCtx.lineTo(sourceX + 120 * cmToPx + 20, centerY + 60); 
+            simCtx.stroke();
+            
+            simCtx.fillStyle = '#94a3b8';
+            simCtx.font = '10px Arial';
+            for(let cm=0; cm<=120; cm+=5) {
+                let x = sourceX + cm * cmToPx;
+                if(x > simCanvas.width) break; 
+                if (cm % 10 === 0) {
+                    simCtx.fillRect(x, centerY + 55, 2, 10);
+                    simCtx.fillText(cm + 'cm', x - 10, centerY + 80);
+                } else {
+                    simCtx.fillRect(x, centerY + 57, 1, 6);
+                    if (cm === 5 && cmToPx >= 7) {
+                        simCtx.fillText('5cm', x - 8, centerY + 80);
+                    }
+                }
+            }
+
+            // 2. Draw Source (Only if not None)
+            if (state.sourceType !== 'None') {
+                let sourceColor = '#f59e0b'; 
+                if (state.sourceType === 'Am-241') sourceColor = '#ef4444'; 
+                if (state.sourceType === 'Sr-90') sourceColor = '#3b82f6'; 
+                
+                simCtx.fillStyle = '#334155'; 
+                simCtx.fillRect(sourceX - 5, centerY, 10, 60);
+                simCtx.fillStyle = '#cbd5e1'; 
+                simCtx.fillRect(sourceX - 15, centerY - 20, 30, 30);
+                simCtx.fillStyle = sourceColor;
+                simCtx.beginPath();
+                simCtx.arc(sourceX, centerY - 5, 8, 0, Math.PI * 2);
+                simCtx.fill();
+            } else {
+                simCtx.fillStyle = '#334155'; 
+                simCtx.fillRect(sourceX - 5, centerY, 10, 60);
+                simCtx.strokeStyle = '#475569';
+                simCtx.setLineDash([5, 5]);
+                simCtx.strokeRect(sourceX - 15, centerY - 20, 30, 30);
+                simCtx.setLineDash([]);
+            }
+
+            // 3. Draw Absorber (If active)
+            if (state.absorber !== 'none') {
+                let width = 2;
+                let height = 80;
+                let label = "";
+                
+                if (state.absorber === 'paper') {
+                    simCtx.fillStyle = '#f8fafc'; 
+                    width = 2;
+                    label = "Paper";
+                } else if (state.absorber === 'aluminum') {
+                    simCtx.fillStyle = '#cbd5e1'; 
+                    width = 6;
+                    label = "Al 5mm";
+                } else if (state.absorber === 'lead-25') {
+                    simCtx.fillStyle = '#475569'; 
+                    width = 15;
+                    label = "Pb 25mm";
+                } else if (state.absorber === 'lead-50') {
+                    simCtx.fillStyle = '#334155'; 
+                    width = 30;
+                    label = "Pb 50mm";
+                }
+
+                // Prevent thick absorbers from overlapping the GM tube at 5 cm when zoomed out
+                const maxAbsorberWidth = Math.max(4, 4 * cmToPx - 4);
+                width = Math.min(width, maxAbsorberWidth);
+
+                simCtx.fillRect(absorberX - width/2, centerY - height/2, width, height);
+                simCtx.fillStyle = '#fff';
+                simCtx.font = '10px Arial';
+                simCtx.fillText(label, absorberX - 15, centerY - height/2 - 5);
+            }
+
+            // 4. Draw GM Tube
+            simCtx.fillStyle = '#0f172a'; 
+            simCtx.fillRect(tubeX, centerY - 15, 80, 30);
+            simCtx.fillStyle = '#64748b'; 
+            simCtx.fillRect(tubeX, centerY - 12, 5, 24);
+            
+            simCtx.fillStyle = '#475569';
+            simCtx.fillRect(tubeX + 35, centerY - 10, 10, 20); // grip
+
+            simCtx.strokeStyle = '#000';
+            simCtx.lineWidth = 3;
+            simCtx.beginPath();
+            simCtx.moveTo(tubeX + 80, centerY);
+            simCtx.bezierCurveTo(tubeX + 100, centerY, tubeX + 120, centerY + 100, tubeX + 150, centerY + 100);
+            simCtx.stroke();
+
+            // 5. Particles (Rays traveling from source)
+            if (state.isRunning) {
+                if (state.sourceType !== 'None') {
+                    if (Math.random() < state.activity / 300) { 
+                        let sourceColor = '#f59e0b';
+                        if (state.sourceType === 'Am-241') sourceColor = '#ef4444'; 
+                        if (state.sourceType === 'Sr-90') sourceColor = '#3b82f6';
+                        
+                        particles.push({
+                            x: sourceX + 10,
+                            y: centerY - 5,
+                            vx: 2 + Math.random() * 4,
+                            vy: (Math.random() - 0.5) * 1,
+                            life: 1.0,
+                            type: 'ray',
+                            color: sourceColor
+                        });
+                    }
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.life -= 0.02;
+                
+                if (p.type === 'ray') {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    
+                    if (state.sourceType === 'Am-241' && p.x > sourceX + (5.5 * cmToPx)) {
+                        p.life -= 0.15;
+                    }
+
+                    if (state.absorber !== 'none') {
+                        if (p.x >= absorberX - 5 && p.x <= absorberX + 5) { 
+                             let blocked = false;
+                             if (state.sourceType === 'Am-241') blocked = true;
+                             if (state.sourceType === 'Sr-90' && state.absorber !== 'paper') blocked = true;
+                             if (state.sourceType === 'Co-60' && state.absorber.startsWith('lead')) {
+                                 if (Math.random() > 0.3) blocked = true; 
+                             }
+
+                             if (blocked) {
+                                 p.life = 0;
+                                 simCtx.fillStyle = '#fff';
+                                 simCtx.fillRect(p.x, p.y, 2, 2);
+                             }
+                        }
+                    }
+
+                    if (p.x >= tubeX && p.x <= tubeX + 10 && p.y > centerY - 15 && p.y < centerY + 15) {
+                        p.life = 0; 
+                        simCtx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                        simCtx.fillRect(tubeX, centerY - 15, 5, 30);
+                    }
+                } else if (p.type === 'hit') {
+                    simCtx.fillStyle = p.color;
+                    simCtx.globalAlpha = Math.max(0, p.life);
+                    simCtx.beginPath();
+                    simCtx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                    simCtx.fill();
+                    simCtx.globalAlpha = 1.0;
+                    if (p.life <= 0) particles.splice(i, 1);
+                    continue; 
+                }
+
+                if (p.type === 'ray') {
+                    simCtx.fillStyle = p.color;
+                    simCtx.globalAlpha = Math.max(0, p.life);
+                    simCtx.beginPath();
+                    simCtx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+                    simCtx.fill();
+                    simCtx.globalAlpha = 1.0;
+                }
+
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function drawGraph() {
+            const w = graphCanvas.width;
+            const h = graphCanvas.height;
+            const padding = 40; 
+
+            graphCtx.clearRect(0, 0, w, h);
+            
+            // Grid & Axes
+            graphCtx.strokeStyle = '#e2e8f0';
+            graphCtx.lineWidth = 1;
+            graphCtx.beginPath();
+            
+            // Horizontal lines
+            for(let i=0; i<5; i++) {
+                let y = padding + (h - 2*padding) * (i/4);
+                graphCtx.moveTo(padding, y);
+                graphCtx.lineTo(w, y);
+            }
+            graphCtx.stroke();
+
+            // Y-Axis Labels
+            graphCtx.fillStyle = '#64748b';
+            graphCtx.font = '12px Arial';
+            graphCtx.textAlign = 'right';
+            const yLabel = state.graphMode === 'rate' ? "CPM" : "Count"; 
+            graphCtx.fillText(yLabel, padding - 5, 15);
+            
+            // X-Axis Labels (Time (s))
+            graphCtx.textAlign = 'center';
+            graphCtx.fillText("Time (s)", w / 2, h - 5);
+
+            let maxVal = 0;
+            const isRate = state.graphMode === 'rate';
+            
+            // Calculate scale max from data
+            if (state.dataPoints.length > 0) {
+                state.dataPoints.forEach(p => { 
+                    const val = isRate ? p.cpm : p.total;
+                    if (val > maxVal) maxVal = val; 
+                });
+            }
+            maxVal = Math.max(10, maxVal * 1.2); 
+
+            // Calculate Time Window
+            let minTime, maxTime;
+            if (state.graphMode === 'total') {
+                minTime = 0;
+                maxTime = Math.max(10, state.elapsedTime); 
+            } else {
+                maxTime = state.elapsedTime;
+                minTime = Math.max(0, maxTime - 60); 
+            }
+            
+            // X-Axis Ticks (Every 5 seconds)
+            graphCtx.strokeStyle = '#e2e8f0';
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.textAlign = 'center';
+            graphCtx.font = '10px Arial';
+            graphCtx.beginPath();
+            
+            // Start from the first multiple of 5 >= minTime
+            let startTick = Math.ceil(minTime / 5) * 5;
+            for (let t = startTick; t <= maxTime; t += 5) {
+                let x = padding + ((t - minTime) / (maxTime - minTime || 1)) * (w - padding);
+                
+                // Draw Tick Line
+                graphCtx.moveTo(x, padding);
+                graphCtx.lineTo(x, h - padding);
+                
+                // Draw Label
+                graphCtx.fillText(t.toString(), x, h - padding + 12);
+            }
+            graphCtx.stroke();
+
+            // Plot Data Line
+            if (state.dataPoints.length > 1) {
+                graphCtx.strokeStyle = '#3b82f6';
+                graphCtx.lineWidth = 2;
+                graphCtx.beginPath();
+
+                let first = true;
+                for (let p of state.dataPoints) {
+                    if (p.time < minTime) continue;
+
+                    const val = isRate ? p.cpm : p.total;
+
+                    let x = padding + ((p.time - minTime) / (maxTime - minTime || 1)) * (w - padding);
+                    let y = (h - padding) - (val / maxVal) * (h - 2*padding);
+
+                    if (first) {
+                        graphCtx.moveTo(x, y);
+                        first = false;
+                    } else {
+                        graphCtx.lineTo(x, y);
+                    }
+                }
+                graphCtx.stroke();
+            }
+
+            // Draw Y Scale Labels (Max, Mid, Zero)
+            graphCtx.textAlign = 'right';
+            graphCtx.textBaseline = 'middle';
+            graphCtx.fillStyle = '#475569';
+            
+            graphCtx.fillText(Math.round(maxVal), padding - 5, padding);
+            graphCtx.fillText(Math.round(maxVal/2), padding - 5, padding + (h-2*padding)/2);
+            graphCtx.fillText("0", padding - 5, h - padding);
+        }
+    </script>
+</body>
+</html>
